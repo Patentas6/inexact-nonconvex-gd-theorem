@@ -1,5 +1,6 @@
-﻿# Exact Worst-Case Convergence and Minimax-Optimal Constant Learning Rate of Relatively Inexact Smooth Nonconvex Gradient Descent
+# Exact Worst-Case Convergence and Minimax-Optimal Constant Learning Rate of Relatively Inexact Smooth Nonconvex Gradient Descent
 
+*Author:* Nikolas Panayiotou (Independent researcher)  
 **Verification Suite:** [verify_theorem.py](verify_theorem.py) (`SymPy` symbolic proofs + 60-digit `mpmath` + global $C^{1,1}$ witness check)  
 **Machine-Verified Ledger:** [theorem_results.json](theorem_results.json)
 
@@ -25,7 +26,7 @@ Unlike heuristic optimization benchmarks, every bound proved below is **exact an
 Without loss of generality, scale $L = 1$ (divide function values by $L$). Define the worst-case normalized single-step progress function for stepsize $h \in (0, \frac{2}{1+\varepsilon})$ and error bound $\varepsilon \in [0, 1)$:
 $$\Delta^*(h, \varepsilon) := \inf_{\substack{f \in \mathcal{F}_{-1, 1} \\ \|g_0\| \ge 1,\; \|g_1\| \ge 1 \\ \|e_0\| \le \varepsilon \|g_0\|}} \big(f(x_0) - f(x_1)\big), \qquad x_1 = x_0 - h(g_0 + e_0).$$
 
-1. **Exact Reduction Identity:** By Taylorâ€“Hendrickxâ€“Glineur (2017) Theorem 3.10 ($\mu = -1, L = 1$), setting $d = x_0 - x_1 = h(g_0 + e_0)$, a pair $((x_0, f_0, g_0), (x_1, f_1, g_1))$ is $\mathcal{F}_{-1,1}$-interpolable iff $\|g_0 - g_1\| \le \|d\|$, and the minimum possible drop $f_0 - f_1$ equals:
+1. **Exact Reduction Identity:** By Taylor–Hendrickx–Glineur (2017) Theorem 3.10 ($\mu = -1, L = 1$), setting $d = x_0 - x_1 = h(g_0 + e_0)$, a pair $((x_0, f_0, g_0), (x_1, f_1, g_1))$ is $\mathcal{F}_{-1,1}$-interpolable iff $I_{0,1} \ge 0$ and $I_{1,0} \ge 0$ (whose sum $I_{0,1} + I_{1,0} = \frac{1}{2}(\|d\|^2 - \|g_0 - g_1\|^2) \ge 0$ yields the necessary and sufficient Lipschitz constraint $\|g_0 - g_1\| \le \|d\|$), and the minimum possible drop $f_0 - f_1$ satisfying $I_{0,1} \ge 0$ equals:
    $$f_0 - f_1 = \langle g_0, d\rangle - \frac{1}{2}\|d\|^2 + \frac{1}{4}\|g_1 - (g_0 - d)\|^2.$$
 
 2. **Three Exact Operating Regimes:** For every $\varepsilon \in [0, 1)$, there exists a critical threshold $h_{\text{III}}(\varepsilon) \in (h^*(\varepsilon), \frac{2}{1+\varepsilon})$ (with $h_{\text{III}}(0) = \sqrt{3}$) partitioning constant stepsizes into three exact phases:
@@ -36,9 +37,9 @@ $$\Delta^*(h, \varepsilon) := \inf_{\substack{f \in \mathcal{F}_{-1, 1} \\ \|g_0
      where $d(\theta) = h(1 + \varepsilon\cos\theta,\; \varepsilon\sin\theta)$, $D(\theta) = \|d(\theta)\|$, $\sin\alpha(\theta) = \frac{D(\theta)}{2}$, and $\phi(\theta) = \operatorname{atan2}(h\varepsilon\sin\theta,\; h(1 + \varepsilon\cos\theta))$.
    - **Regime III ($h_{\text{III}}(\varepsilon) < h < \frac{2}{1+\varepsilon}$):** Generalizes the classical exact-gradient third phase $h \in (\sqrt{3}, 2)$ (where $\Delta(r_0) = \frac{h}{4}(1 + (3 - h^2)r_0^2)$ becomes decreasing in $r_0 = \|g_0\| > 1$). Here $r_0 > 1$ becomes strictly active until $\Delta^*$ hits $0$ at the convergence boundary $h_{\max}(\varepsilon) = \frac{2}{1+\varepsilon}$.
 
-3. **Exact $N$-Step Worst-Case Convergence Guarantee:** For every $h \in (0, h_{\text{III}}(\varepsilon)]$, every $N \ge 1$, every $f \in \mathcal{F}_{-L, L}(\mathbb{R}^m)$ bounded below by $f_*$, and every adversarial relative error sequence $\|e_k\| \le \varepsilon\|\nabla f(x_k)\|$:
+3. **Exact $N$-Step Worst-Case Convergence Guarantee:** For every $h \in (0, h_{\text{III}}(\varepsilon)]$, every $N \ge 1$, every dimension $m \ge 1$, every $f \in \mathcal{F}_{-L, L}(\mathbb{R}^m)$ bounded below by $f_*$, and every adversarial relative error sequence $\|e_k\| \le \varepsilon\|\nabla f(x_k)\|$:
    $$\min_{0 \le k \le N} \|\nabla f(x_k)\|^2 \le \frac{L\big(f(x_0) - f_*\big)}{N\,\Delta^*(h, \varepsilon) + \tfrac{1}{2}},$$
-   and this constant is **exact and unimprovable** for every $N \ge 1$.
+   and this constant is **exact and unimprovable** for every $N \ge 1$ whenever $m \ge 2$ (via the 2D period-2 zigzag witness in Theorem 3).
 
 ---
 
@@ -61,7 +62,7 @@ For every $\varepsilon \in [0, 1)$, the single-step and $N$-step worst-case conv
 
 ## 4. Theorem 3 (Exact All-$N$ Tightness & Global $C^{1,1}$ Witness)
 
-For every $h \in (0, h_{\text{III}}(\varepsilon)]$, every $\varepsilon \in [0, 1)$, and **every finite horizon $N \ge 1$**:
+For every $h \in (0, h_{\text{III}}(\varepsilon)]$, every $\varepsilon \in [0, 1)$, every dimension $m \ge 2$, and **every finite horizon $N \ge 1$**:
 
 1. **Period-2 2D Zigzag Construction:** Fix unit initial gradient $g_0 = (1, 0)$ and let $(d, g_1)$ be a worst-case 1-step vector pair achieving $\Delta^*(h, \varepsilon)$ with $\|g_1\| = 1$ and rotation angle $\beta = \operatorname{atan2}(g_{1,y}, g_{1,x})$. Construct the $N+1$ iterates in $\mathbb{R}^2$ by alternating reflections about the current direction:
    $$d^{(k)} = R_{\theta_k} \begin{pmatrix} d_x \\ (-1)^k d_y \end{pmatrix}, \qquad x_{k+1} = x_k - d^{(k)}, \qquad g_{k+1} = R_{\theta_{k+1}}\begin{pmatrix} 1 \\ 0 \end{pmatrix}, \qquad f_k = -k\,\Delta^*(h,\varepsilon),$$
@@ -78,17 +79,17 @@ For every $h \in (0, h_{\text{III}}(\varepsilon)]$, every $\varepsilon \in [0, 1
 
 ---
 
-## 5. Practical AI Quantized Training Table (60-Digit Precision)
+## 5. Practical AI Quantized Training Table (`h*`, `Delta*` 60-Digit Exact; `h_III` Rounded Down to 5 dp)
 
-Comparing the exact minimax-optimal learning rate $h^*(\varepsilon)$ against the classical descent-lemma bound $\Delta_{\text{textbook}}(\varepsilon) = \frac{1 - \varepsilon^2}{2}$ (which peaks at $h = 1$):
+Comparing the exact minimax-optimal learning rate $h^*(\varepsilon)$ against the classical descent-lemma bound $\Delta_{\text{textbook}}(\varepsilon) = \frac{1 - \varepsilon^2}{2}$ (which peaks at $h = 1$). Values of $h^*(\varepsilon)$ and $\Delta^*_{\text{opt}}$ are verified to 60 digits in `mpmath`; numerical $h_{\text{III}}(\varepsilon)$ bounds are rounded **down** to 5 decimal places so every printed value strictly satisfies $h \le h_{\text{III}}(\varepsilon)$ (Regime II).
 
-| Training / Compression Regime | Relative Error $\varepsilon$ | Optimal LR $h^*(\varepsilon)/L$ | Exact Descent $\Delta^*_{\text{opt}}$ | Textbook Bound $\frac{1-\varepsilon^2}{2}$ | Exact Speedup | Phase III $h_{\text{III}}(\varepsilon)$ | Ceiling $h_{\max}(\varepsilon)$ |
+| Training / Compression Regime | Relative Error $\varepsilon$ | Optimal LR $h^*(\varepsilon)/L$ | Exact Descent $\Delta^*_{\text{opt}}$ | Textbook Bound $\frac{1-\varepsilon^2}{2}$ | Exact Speedup | Phase III $h_{\text{III}}(\varepsilon)$ (floored) | Ceiling $h_{\max}(\varepsilon)$ |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| **FP32** (Exact) | `0.000000` | `1.154701` | `0.769800` | `0.500000` | **1.5396Ã—** | `1.73205` | `2.00000` |
-| **BF16** ($\approx 2^{-8}$) | `0.003906` | `1.153112` | `0.767670` | `0.499992` | **1.5354Ã—** | `1.72568` | `1.99222` |
-| **FP8 E4M3** ($\approx 2^{-4}$) | `0.062500` | `1.130798` | `0.734850` | `0.498047` | **1.4755Ã—** | `1.63599` | `1.88235` |
-| **FP8 E5M2** ($\approx 2^{-3}$) | `0.125000` | `1.109842` | `0.698074` | `0.492188` | **1.4183Ã—** | `1.55104` | `1.77778` |
-| **INT4 / FP4** | `0.250000` | `1.075388` | `0.619207` | `0.468750` | **1.3210Ã—** | `1.40797` | `1.60000` |
-| **Aggressive Quant** | `0.300000` | `1.064006` | `0.585716` | `0.455000` | **1.2873Ã—** | `1.35893` | `1.53846` |
-| **Heavy Compression** | `0.500000` | `1.029644` | `0.440797` | `0.375000` | **1.1755Ã—** | `1.19973` | `1.33333` |
-| **Extreme Noise** | `0.700000` | `1.009731` | `0.278271` | `0.255000` | **1.0913Ã—** | `1.08637` | `1.17647` |
+| **FP32** (Exact) | `0.000000` | `1.154701` | `0.769800` | `0.500000` | **1.5396×** | `1.73205` | `2.00000` |
+| **BF16** ($\approx 2^{-8}$) | `0.003906` | `1.153112` | `0.767670` | `0.499992` | **1.5354×** | `1.72568` | `1.99222` |
+| **FP8 E4M3** ($\approx 2^{-4}$) | `0.062500` | `1.130798` | `0.734850` | `0.498047` | **1.4755×** | `1.63599` | `1.88235` |
+| **FP8 E5M2** ($\approx 2^{-3}$) | `0.125000` | `1.109842` | `0.698074` | `0.492188` | **1.4183×** | `1.55103` | `1.77778` |
+| **INT4 / FP4** | `0.250000` | `1.075388` | `0.619207` | `0.468750` | **1.3210×** | `1.40797` | `1.60000` |
+| **Aggressive Quant** | `0.300000` | `1.064006` | `0.585716` | `0.455000` | **1.2873×** | `1.35903` | `1.53846` |
+| **Heavy Compression** | `0.500000` | `1.029644` | `0.440797` | `0.375000` | **1.1755×** | `1.19971` | `1.33333` |
+| **Extreme Noise** | `0.700000` | `1.009731` | `0.278271` | `0.255000` | **1.0913×** | `1.08636` | `1.17647` |

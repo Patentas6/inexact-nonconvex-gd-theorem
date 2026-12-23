@@ -1,6 +1,7 @@
-﻿# Grand Unified Theorem: Exact Worst-Case Convergence & Optimal Learning Rates for Relatively Inexact Gradient Descent over Weakly Convex Functions
+# Grand Unified Theorem: Exact Worst-Case Convergence & Optimal Learning Rates for Relatively Inexact Gradient Descent over Weakly Convex Functions
 
-**Verifier:** [verify_unified_theorem.py](verify_unified_theorem.py) (`SymPy` symbolic proofs + global $r_0 \ge 1$ minimax search + $N=20$ 2D zigzag tightness)  
+*Author:* Nikolas Panayiotou (Independent researcher)  
+**Verifier:** [verify_unified_theorem.py](verify_unified_theorem.py) (`SymPy` symbolic proofs + dense vectorized global $r_0 \ge 1$ minimax search + $N=20$ 2D zigzag tightness)  
 **Machine-Verified Data:** [unified_results.json](unified_results.json)  
 **Base Nonconvex Theorem ($\rho = L$):** [THEOREM_PROOF.md](THEOREM_PROOF.md)
 
@@ -13,15 +14,15 @@ $$-\rho I \preceq \nabla^2 f(x) \preceq L I \quad (\text{in the sense of } f(x) 
 At each iteration, relatively inexact gradient descent takes step
 $$x_{k+1} = x_k - \frac{h}{L}\tilde{g}_k, \qquad \|\tilde{g}_k - \nabla f(x_k)\| \le \varepsilon \|\nabla f(x_k)\|, \qquad \varepsilon \in [0, 1).$$
 
-- Setting $\varepsilon = 0$ recovers the exact-gradient hypoconvex theorem of Rotaruâ€“Glineurâ€“Patrinos (`arXiv:2406.17506`, Jan 2026), including $h^*(0, 1) = \frac{2}{\sqrt{3}}$ ($\rho = L$) and $h^*(0, 0) = \frac{3}{2}$ ($\rho = 0$).
-- Setting $\rho = 0$ extends the convex inexact analysis of Vernimmenâ€“Glineur (`arXiv:2506.17145`, Sept 2025) / Zhao (`arXiv:2610.00156`, Sept 2026) to gradient-norm convergence across all $N \ge 1$.
-- Together, our theorem covers the entire two-parameter plane $(\rho, \varepsilon) \in [0, L] \times [0, 1)$.
+- Setting $\varepsilon = 0$ recovers the exact-gradient hypoconvex theorem of Rotaru–Glineur–Patrinos (`arXiv:2406.17506`, Jan 2026), including $h^*(0, 1) = \frac{2}{\sqrt{3}}$ ($\rho = L$) and $h^*(0, 0) = \frac{3}{2}$ ($\rho = 0$).
+- Setting $\rho = 0$ extends the convex inexact analysis of Vernimmen–Glineur (`arXiv:2506.17145`, Sept 2025) / Zhao (`arXiv:2610.00156`, Sept 2026) to gradient-norm convergence across all $N \ge 1$.
+- Together, my theorem covers the entire two-parameter plane $(\rho, \varepsilon) \in [0, L] \times [0, 1)$.
 
 ---
 
 ## 2. Symbolic Foundations (Verified in `SymPy` for All $\rho \in [0, 1],\; L=1$)
 
-1. **Unified Square Completion ($I_{0,1}^{(\rho)} \ge 0$):** From Taylorâ€“Hendrickxâ€“Glineur (2017) Theorem 3.10 with $\mu = -\rho, L = 1$ and step displacement $d = x_0 - x_1$:
+1. **Unified Square Completion ($I_{0,1}^{(\rho)} \ge 0$):** From Taylor–Hendrickx–Glineur (2017) Theorem 3.10 with $\mu = -\rho, L = 1$ and step displacement $d = x_0 - x_1$:
    $$I_{0,1}^{(\rho)} = (f_0 - f_1) - \left(\langle g_0, d\rangle - \frac{1}{2}\|d\|^2 + \frac{1}{2(1+\rho)}\|g_1 - (g_0 - d)\|^2\right) \ge 0.$$
 
 2. **Unified Feasibility Ball ($I_{0,1}^{(\rho)} + I_{1,0}^{(\rho)} \ge 0$):** Multiplying by $(1 + \rho)$ isolates the exact Euclidean ball bounding $g_1$ around center $m(d) := g_0 - \frac{1-\rho}{2} d$:
@@ -36,38 +37,48 @@ $$x_{k+1} = x_k - \frac{h}{L}\tilde{g}_k, \qquad \|\tilde{g}_k - \nabla f(x_k)\|
    - Exact interpolation ($f_{\text{ext}}(x_k) = f_k,\; \nabla f_{\text{ext}}(x_k) = g_k$) via $\phi_m^*(q_m) - \phi_i^*(q_m) \equiv I_{i, m}^{(\rho)} \ge 0$, and
    - Global lower boundedness $f_{\text{ext}}(x) \ge f_*$ everywhere on $\mathbb{R}^2$ via Jensen's inequality on $\frac{\rho}{2}\|z\|^2 \ge \frac{\rho}{2}\|\sum \theta_i z_i\|^2$ for every $\rho \in [0, 1]$.
 
-   Consequently, for every horizon $N \ge 1$ and every $h$ below the Phase B transition:
+   Consequently, for every horizon $N \ge 1$, every dimension $m \ge 2$, and every $(h, \varepsilon, \rho)$ where the 1-step worst case is attained at $r_0 = 1$ (all **26** `Phase A` and `Phase B-collision` entries below):
    $$\min_{0 \le k \le N} \|\nabla f(x_k)\|^2 \le \frac{L\big(f(x_0) - f_*\big)}{N\,\Delta^*(h, \varepsilon, \rho) + \tfrac{1}{2}}$$
-   is **exact and unimprovable** (`Upper Bound == Lower Bound` via period-2 2D zigzag witness, verified to machine zero $\sim 10^{-15}$ for all 30 grid points).
+   is **exact and unimprovable** (`Upper Bound == Lower Bound` via period-2 2D zigzag witness, verified to machine zero $\sim 10^{-15}$). For the **4** `Phase B-interior` entries at $\rho = 0$ with $\varepsilon \in (0, 0.25]$, the inequality remains a **rigorous valid upper bound** derived from the 1-step minimum $\Delta^*(r_0 > 1) < \Delta^*(r_0 = 1)$, but is not claimed tight for all $N$ because a single $r_0 > 1$ step is not directly repeatable per iteration (the 2D $r_0 = 1$ zigzag drops slightly faster per step than $\Delta^*(r_0 > 1)$).
 
 ---
 
-## 3. Two Global Optimality Phases & Complete $(\rho, \varepsilon)$ Lookup Table
+## 3. Three Global Optimality Phases & Complete 30-Point $(\rho, \varepsilon)$ Lookup Table
 
-As weak convexity $\rho$ decreases (smoother landscape curvature) or quantization noise $\varepsilon$ changes, the minimax-optimal learning rate $h^*(\varepsilon, \rho) = \arg\max_h \min_{r_0 \ge 1, e_0, g_1} \Delta$ exhibits two exact phases:
-- **Phase A (Interior $r_0 = 1$ Saddle):** Smooth peak inside the unit-gradient curvature boundary ($r_0 = 1$ optimal up to $h > h^*$). Dominates when nonconvexity is significant ($\rho \ge 0.25L$) or gradient noise is high ($\varepsilon \ge 0.5$).
-- **Phase B ($r_0 = 1$ vs. $r_0 > 1$ Intersection):** Optimal $h^*$ sits at the exact collision between the $r_0 = 1$ zigzag bound and the $r_0 > 1$ large-gradient branch, cleanly recovering $h^*(0, 0) = \frac{3}{2}$, $\Delta^* = \frac{3}{2}$ (**3.0000Ã—** textbook).
+As weak convexity $\rho$ decreases or quantization noise $\varepsilon$ changes, the minimax-optimal learning rate $h^*(\varepsilon, \rho) = \arg\max_h \min_{r_0 \ge 1, e_0, g_1} \Delta$ exhibits three cleanly separated cases:
+- **Phase A (Interior $r_0 = 1$ Saddle):** Smooth peak inside the unit-gradient boundary ($r_0 = 1$ optimal at and strictly above $h^*$). All-`$N$` zigzag exact (`m >= 2`).
+- **Phase B-collision ($r_0 = 1$ / $r_0 > 1$ Intersection):** Optimal $h^*$ sits at the exact collision between the $r_0 = 1$ zigzag branch and the $r_0 > 1$ branch (at $\rho = 0.10, \varepsilon = 0$ and $\rho = 0.00, \varepsilon = 0$, recovering $h^*(0,0)=3/2$, $\Delta^*=3/2$, **3.0000×** textbook). All-`$N$` zigzag exact (`m >= 2`).
+- **Phase B-interior (Strict $r_0 > 1$ Peak):** Optimal $h^*$ maximizes the $r_0 > 1$ branch strictly below the $r_0 = 1$ curve ($\Delta^*(r_0 > 1) < \Delta^*(r_0 = 1)$). Reported $\Delta^*$ gives a rigorous valid 1-step-derived all-`$N$` upper bound, **not** an all-`$N$`-tight zigzag witness.
 
-| Curvature $\rho/L$ | Precision Regime | Error $\varepsilon$ | Optimal LR $h^*(\varepsilon,\rho)/L$ | Exact Descent $\Delta^*_{\text{opt}}$ | Textbook $\frac{1-\varepsilon^2}{2}$ | Exact Speedup | Optimality Phase |
-|---:|---|---:|---:|---:|---:|---:|---|
-| `1.00` | FP32 | `0.000000` | `1.15470` | `0.76980` | `0.50000` | **1.5396Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `1.00` | BF16 | `0.003906` | `1.15311` | `0.76767` | `0.49999` | **1.5354Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `1.00` | FP8 E4M3 | `0.062500` | `1.13080` | `0.73485` | `0.49805` | **1.4755Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `1.00` | FP8 E5M2 | `0.125000` | `1.10984` | `0.69807` | `0.49219` | **1.4183Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `1.00` | FP4/INT4 | `0.250000` | `1.07539` | `0.61921` | `0.46875` | **1.3210Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `1.00` | Heavy | `0.500000` | `1.02964` | `0.44080` | `0.37500` | **1.1755Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.50` | FP32 | `0.000000` | `1.25889` | `0.89497` | `0.50000` | **1.7899Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.50` | FP8 E4M3 | `0.062500` | `1.21867` | `0.84275` | `0.49805` | **1.6921Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.50` | FP4/INT4 | `0.250000` | `1.12556` | `0.68408` | `0.46875` | **1.4594Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.25` | FP32 | `0.000000` | `1.37824` | `1.03958` | `0.50000` | **2.0792Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.25` | FP8 E4M3 | `0.062500` | `1.31684` | `0.96413` | `0.49805` | **1.9358Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.25` | FP4/INT4 | `0.250000` | `1.17777` | `0.75162` | `0.46875` | **1.6035Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.10` | FP32 | `0.000000` | `1.53565` | `1.24262` | `0.50000` | **2.4852Ã—** | Phase B ($r_0=1$ / $r_0>1$ intersection) |
-| `0.10` | FP8 E4M3 | `0.062500` | `1.43933` | `1.12598` | `0.49805` | **2.2608Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.10` | FP4/INT4 | `0.250000` | `1.23398` | `0.82992` | `0.46875` | **1.7705Ã—** | Phase A (interior $r_0=1$ saddle) |
-| `0.00` | FP32 | `0.000000` | `1.50000` | `1.50000` | `0.50000` | **3.0000Ã—** | Phase B ($r_0=1$ / $r_0>1$ intersection) |
-| `0.00` | BF16 | `0.003906` | `1.49519` | `1.48899` | `0.49999` | **2.9780Ã—** | Phase B ($r_0=1$ / $r_0>1$ intersection) |
-| `0.00` | FP8 E4M3 | `0.062500` | `1.42764` | `1.33333` | `0.49805` | **2.6771Ã—** | Phase B ($r_0=1$ / $r_0>1$ intersection) |
-| `0.00` | FP8 E5M2 | `0.125000` | `1.36412` | `1.18458` | `0.49219` | **2.4068Ã—** | Phase B ($r_0=1$ / $r_0>1$ intersection) |
-| `0.00` | FP4/INT4 | `0.250000` | `1.25847` | `0.92990` | `0.46875` | **1.9838Ã—** | Phase B ($r_0=1$ / $r_0>1$ intersection) |
-| `0.00` | Heavy | `0.500000` | `1.09981` | `0.54273` | `0.37500` | **1.4473Ã—** | Phase A (interior $r_0=1$ saddle) |
+| $\rho/L$ | Regime | $\varepsilon$ | $h^*(\varepsilon,\rho)/L$ | $\Delta^*_{\text{opt}}$ | $\Delta_{r_0=1}$ | $r_0^*$ | Textbook | Speedup | Phase | Tightness |
+|---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|
+| `1.00` | FP32 | `0.000000` | `1.154701` | `0.769800` | `0.769800` | `1.0000` | `0.500000` | **1.5396×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `1.00` | BF16 | `0.003906` | `1.153112` | `0.767670` | `0.767670` | `1.0000` | `0.499992` | **1.5354×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `1.00` | FP8 E4M3 | `0.062500` | `1.130798` | `0.734850` | `0.734850` | `1.0000` | `0.498047` | **1.4755×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `1.00` | FP8 E5M2 | `0.125000` | `1.109842` | `0.698074` | `0.698074` | `1.0000` | `0.492188` | **1.4183×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `1.00` | FP4/INT4 | `0.250000` | `1.075388` | `0.619207` | `0.619207` | `1.0000` | `0.468750` | **1.3210×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `1.00` | Heavy | `0.500000` | `1.029644` | `0.440797` | `0.440797` | `1.0000` | `0.375000` | **1.1755×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.50` | FP32 | `0.000000` | `1.258887` | `0.894969` | `0.894969` | `1.0000` | `0.500000` | **1.7899×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.50` | BF16 | `0.003906` | `1.256214` | `0.891715` | `0.891715` | `1.0000` | `0.499992` | **1.7835×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.50` | FP8 E4M3 | `0.062500` | `1.218670` | `0.842749` | `0.842749` | `1.0000` | `0.498047` | **1.6921×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.50` | FP8 E5M2 | `0.125000` | `1.183431` | `0.790197` | `0.790197` | `1.0000` | `0.492188` | **1.6055×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.50` | FP4/INT4 | `0.250000` | `1.125556` | `0.684079` | `0.684079` | `1.0000` | `0.468750` | **1.4594×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.50` | Heavy | `0.500000` | `1.048947` | `0.467032` | `0.467032` | `1.0000` | `0.375000` | **1.2454×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.25` | FP32 | `0.000000` | `1.378238` | `1.039580` | `1.039580` | `1.0000` | `0.500000` | **2.0792×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.25` | BF16 | `0.003906` | `1.374136` | `1.034788` | `1.034788` | `1.0000` | `0.499992` | **2.0696×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.25` | FP8 E4M3 | `0.062500` | `1.316843` | `0.964135` | `0.964135` | `1.0000` | `0.498047` | **1.9358×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.25` | FP8 E5M2 | `0.125000` | `1.263672` | `0.891150` | `0.891150` | `1.0000` | `0.492188` | **1.8106×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.25` | FP4/INT4 | `0.250000` | `1.177772` | `0.751625` | `0.751625` | `1.0000` | `0.468750` | **1.6035×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.25` | Heavy | `0.500000` | `1.067390` | `0.491837` | `0.491837` | `1.0000` | `0.375000` | **1.3116×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.10` | FP32 | `0.000000` | `1.535654` | `1.242616` | `1.242616` | `1.0000` | `0.500000` | **2.4852×** | Phase B-collision ($r_0=1$ / $r_0>1$) | All-$N$ exact |
+| `0.10` | BF16 | `0.003906` | `1.529291` | `1.235004` | `1.235004` | `1.0000` | `0.499992` | **2.4700×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.10` | FP8 E4M3 | `0.062500` | `1.439328` | `1.125983` | `1.125983` | `1.0000` | `0.498047` | **2.2608×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.10` | FP8 E5M2 | `0.125000` | `1.358609` | `1.019286` | `1.019286` | `1.0000` | `0.492188` | **2.0709×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.10` | FP4/INT4 | `0.250000` | `1.233981` | `0.829924` | `0.829924` | `1.0000` | `0.468750` | **1.7705×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.10` | Heavy | `0.500000` | `1.084527` | `0.516583` | `0.516583` | `1.0000` | `0.375000` | **1.3776×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
+| `0.00` | FP32 | `0.000000` | `1.500000` | `1.500000` | `1.500000` | `1.0000` | `0.500000` | **3.0000×** | Phase B-collision ($r_0=1$ / $r_0>1$) | All-$N$ exact |
+| `0.00` | BF16 | `0.003906` | `1.495187` | `1.488993` | `1.489346` | `1.1527` | `0.499992` | **2.9780×** | Phase B-interior (strict $r_0>1$) | 1-step UB |
+| `0.00` | FP8 E4M3 | `0.062500` | `1.427612` | `1.333325` | `1.338387` | `1.1225` | `0.498047` | **2.6771×** | Phase B-interior (strict $r_0>1$) | 1-step UB |
+| `0.00` | FP8 E5M2 | `0.125000` | `1.364081` | `1.184577` | `1.193016` | `1.0932` | `0.492188` | **2.4068×** | Phase B-interior (strict $r_0>1$) | 1-step UB |
+| `0.00` | FP4/INT4 | `0.250000` | `1.258609` | `0.929897` | `0.932890` | `1.0429` | `0.468750` | **1.9838×** | Phase B-interior (strict $r_0>1$) | 1-step UB |
+| `0.00` | Heavy | `0.500000` | `1.099813` | `0.542729` | `0.542729` | `1.0000` | `0.375000` | **1.4473×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |

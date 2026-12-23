@@ -167,48 +167,120 @@ def eval_r01_refined(h: float, eps: float, rho: float) -> tuple[float, tuple[flo
     return v_opt, g1_opt, th_opt, case_opt
 
 
+def _min_over_g1_rho_vec(r0_arr: np.ndarray, h: float, eps: float, rho: float, th_arr: np.ndarray) -> np.ndarray:
+    """Vectorized exact min over g1 in B(m, R), ||g1|| >= 1 on grid (len(r0_arr), len(th_arr))."""
+    r0 = r0_arr[:, None]
+    ex = eps * r0 * np.cos(th_arr)[None, :]
+    ey = eps * r0 * np.sin(th_arr)[None, :]
+    dx = h * (r0 + ex)
+    dy = h * ey
+    D2 = dx * dx + dy * dy
+    D = np.sqrt(D2)
+    cx = r0 - dx
+    cy = -dy
+    cn = np.hypot(cx, cy)
+    mx = r0 - 0.5 * (1.0 - rho) * dx
+    my = -0.5 * (1.0 - rho) * dy
+    R = 0.5 * (1.0 + rho) * D
+    base = r0 * dx - 0.5 * D2
+    coeff = 0.5 / (1.0 + rho)
+    mn = np.hypot(mx, my)
+
+    out = np.full(base.shape, np.inf, dtype=float)
+    m_tb = cn >= 1.0
+    out[m_tb] = base[m_tb]
+
+    feas = (~m_tb) & (mn + R >= 1.0 - 1e-12)
+    nz_c = cn > 1e-12
+    px = np.where(nz_c, cx / np.where(nz_c, cn, 1.0), 1.0)
+    py = np.where(nz_c, cy / np.where(nz_c, cn, 1.0), 0.0)
+    m_r1a = feas & nz_c & ((px - mx) ** 2 + (py - my) ** 2 <= R * R + 1e-12)
+    out[m_r1a] = base[m_r1a] + coeff * (1.0 - cn[m_r1a]) ** 2
+
+    rem = feas & (~m_r1a)
+    nz_m = mn > 1e-12
+    pmx = np.where(nz_m, mx / np.where(nz_m, mn, 1.0), 1.0)
+    pmy = np.where(nz_m, my / np.where(nz_m, mn, 1.0), 0.0)
+    m_r1b = rem & (~nz_c) & nz_m & (np.abs(1.0 - mn) <= R + 1e-12)
+    out[m_r1b] = base[m_r1b] + coeff
+
+    rem = rem & (~m_r1b)
+    m_r1c = rem & (~nz_m)
+    out[m_r1c] = base[m_r1c] + coeff * (1.0 - cn[m_r1c]) ** 2
+
+    rem = rem & nz_m
+    proj = (1.0 + mn * mn - R * R) / np.where(nz_m, 2.0 * mn, 1.0)
+    m_r2 = rem & (np.abs(proj) <= 1.0 + 1e-12)
+    if np.any(m_r2):
+        pr = np.clip(proj[m_r2], -1.0, 1.0)
+        perp = np.sqrt(np.maximum(0.0, 1.0 - pr * pr))
+        umx = mx[m_r2] / mn[m_r2]
+        umy = my[m_r2] / mn[m_r2]
+        vmx, vmy = -umy, umx
+        p1x, p1y = pr * umx + perp * vmx, pr * umy + perp * vmy
+        p2x, p2y = pr * umx - perp * vmx, pr * umy - perp * vmy
+        d1 = (p1x - cx[m_r2]) ** 2 + (p1y - cy[m_r2]) ** 2
+        d2 = (p2x - cx[m_r2]) ** 2 + (p2y - cy[m_r2]) ** 2
+        out[m_r2] = base[m_r2] + coeff * np.minimum(d1, d2)
+    return out
+
+
 def eval_global_r0(h: float, eps: float, rho: float) -> tuple[float, float, tuple[float, float], float, str]:
-    """Minimize over BOTH r0 = 1 and r0 > 1 (catching Phase B textbook boundary r0 = 1/(h*(1+eps)-1) etc.)."""
+    """Minimize over BOTH r0 = 1 and r0 > 1 (dense 150-pt vectorized scan + top-3 polish)."""
     v1, g1_1, th_1, case_1 = eval_r01_refined(h, eps, rho)
     best_v = v1
     best_r0 = 1.0
 
-    # Candidate r0 values: exact textbook ||c|| = 1 threshold plus log/dense grid
-    r0_cands = list(np.geomspace(1.0002, 10.0, 55))
-    denom_tb = abs(1.0 - h)
-    if denom_tb > 1e-6:
-        r0_cands.append(1.0 / denom_tb)
-    if abs(1.0 - h * (1.0 + eps)) > 1e-6:
-        r0_cands.append(1.0 / abs(1.0 - h * (1.0 + eps)))
-    if abs(1.0 - h * (1.0 - eps)) > 1e-6:
-        r0_cands.append(1.0 / abs(1.0 - h * (1.0 - eps)))
+    # Dense 150-pt r0 grid plus textbook ||c|| = 1 thresholds
+    r0_list = list(np.geomspace(1.00001, 20.0, 150))
+    for denom in (abs(1.0 - h), abs(1.0 - h * (1.0 + eps)), abs(1.0 - h * (1.0 - eps))):
+        if denom > 1e-6:
+            rv = 1.0 / denom
+            if rv > 1.0:
+                r0_list.append(rv)
+    r0_arr = np.sort(np.unique(np.asarray(r0_list, dtype=float)))
+    th_arr = np.array([0.0, math.pi]) if eps == 0.0 else np.linspace(0.0, math.pi, 361)
 
-    ths = [0.0, math.pi] if eps == 0.0 else np.linspace(0.0, math.pi, 181)
-    best_r0_grid = None
-    best_th_grid = 0.0
-    for r0 in r0_cands:
-        if r0 <= 1.0:
-            continue
-        for th in ths:
-            v, _, _ = min_over_g1_rho(float(r0), h, eps * float(r0) * math.cos(float(th)), eps * float(r0) * math.sin(float(th)), rho)
-            if v < best_v - 1e-10:
-                best_v = v
-                best_r0 = float(r0)
-                best_r0_grid = float(r0)
-                best_th_grid = float(th)
+    grid_vals = _min_over_g1_rho_vec(r0_arr, h, eps, rho, th_arr)
+    row_mins = np.min(grid_vals, axis=1)
+    row_args = np.argmin(grid_vals, axis=1)
 
-    # Local 2D polish around best_r0_grid if r0 > 1 became active
-    if best_r0_grid is not None:
-        r_lo = max(1.0, best_r0_grid * 0.96)
-        r_hi = best_r0_grid * 1.04
-        for r0 in np.linspace(r_lo, r_hi, 31):
-            t_lo = max(0.0, best_th_grid - 0.08)
-            t_hi = min(math.pi, best_th_grid + 0.08)
-            for th in ([0.0] if eps == 0.0 else np.linspace(t_lo, t_hi, 25)):
-                v, _, _ = min_over_g1_rho(float(r0), h, eps * float(r0) * math.cos(float(th)), eps * float(r0) * math.sin(float(th)), rho)
-                if v < best_v:
-                    best_v = v
-                    best_r0 = float(r0)
+    # Identify top-3 distinct local minima in r0 that beat v1 (or come close)
+    order = np.argsort(row_mins)
+    cands = []
+    for idx in order:
+        if row_mins[idx] >= v1 + 1e-6:
+            break
+        rv = float(r0_arr[idx])
+        if all(abs(rv - cr) / max(1.0, cr) > 0.02 for cr, _ in cands):
+            cands.append((rv, float(th_arr[row_args[idx]])))
+            if len(cands) >= 3:
+                break
+
+    for cr, cth in cands:
+        # Fine local grid + Nelder-Mead polish on (r0, th)
+        r_pol = np.linspace(max(1.0, cr * 0.96), cr * 1.04, 41)
+        t_pol = np.array([0.0, math.pi]) if eps == 0.0 else np.linspace(max(0.0, cth - 0.12), min(math.pi, cth + 0.12), 41)
+        pvals = _min_over_g1_rho_vec(r_pol, h, eps, rho, t_pol)
+        pi = int(np.argmin(pvals))
+        ri, ti = divmod(pi, len(t_pol))
+        pv = float(pvals[ri, ti])
+        if pv < best_v - 1e-12:
+            best_v = pv
+            best_r0 = float(r_pol[ri])
+        # Second zoomed pass around the local grid winner
+        r_c = float(r_pol[ri])
+        t_c = float(t_pol[ti])
+        dr = max(1e-4, 0.002 * r_c)
+        r_pol2 = np.linspace(max(1.0, r_c - dr), r_c + dr, 31)
+        t_pol2 = np.array([t_c]) if eps == 0.0 else np.linspace(max(0.0, t_c - 0.01), min(math.pi, t_c + 0.01), 31)
+        pvals2 = _min_over_g1_rho_vec(r_pol2, h, eps, rho, t_pol2)
+        pi2 = int(np.argmin(pvals2))
+        ri2, ti2 = divmod(pi2, len(t_pol2))
+        pv2 = float(pvals2[ri2, ti2])
+        if pv2 < best_v - 1e-12:
+            best_v = pv2
+            best_r0 = float(r_pol2[ri2])
 
     return best_v, best_r0, g1_1, th_1, case_1
 
@@ -241,12 +313,18 @@ def maximize_over_h(eps: float, rho: float) -> dict:
     delta_opt, r0_at_opt, g1_1, th_1, case_1 = eval_global_r0(h_opt, eps, rho)
     delta_r01, _, _, _ = eval_r01_refined(h_opt, eps, rho)
 
-    # Phase check: check if r0 > 1 starts reducing Delta just above h_opt
-    delta_just_above, r0_above, _, _, _ = eval_global_r0(min(h_hi_limit, h_opt + 0.002), eps, rho)
-    if r0_above > 1.005 or r0_at_opt > 1.005:
-        phase = "Phase B (r0=1 / r0>1 intersection)"
+    # Accurate 3-way phase classification:
+    h_probe = min(h_hi_limit, h_opt + 2e-4)
+    delta_above, _, _, _, _ = eval_global_r0(h_probe, eps, rho)
+    delta_r01_above, _, _, _ = eval_r01_refined(h_probe, eps, rho)
+    if delta_opt < delta_r01 - 1e-8:
+        phase = "Phase B-interior (strict r0>1 peak)"
+    elif delta_above < delta_r01_above - 1e-9:
+        phase = "Phase B-collision (r0=1 / r0>1 intersection)"
     else:
         phase = "Phase A (interior r0=1 saddle)"
+
+    all_N_zigzag_tight = abs(delta_opt - delta_r01) < 1e-7
 
     # Verify N=20 2D zigzag tightness at r0=1 extremizer + x_* = x_N - g_N, f_* = f_N - 0.5!
     dx = h_opt * (1.0 + eps * math.cos(th_1))
@@ -291,6 +369,9 @@ def maximize_over_h(eps: float, rho: float) -> dict:
         "eps": eps,
         "h_opt": round(h_opt, 6),
         "delta_opt": round(delta_opt, 6),
+        "delta_r01": round(delta_r01, 6),
+        "r0_at_opt": round(r0_at_opt, 6),
+        "all_N_zigzag_tight": all_N_zigzag_tight,
         "textbook_delta": round(tb, 6),
         "speedup": round(delta_opt / tb, 4),
         "h_max": round(2.0 / (1.0 + eps), 6),

@@ -282,8 +282,50 @@ def proof_3_cubic_and_r0_saddle() -> dict:
             return base + 0.25 * ((g1x_v - cx_v) ** 2 + (g1y_v - cy_v) ** 2)
         return base + 0.25 * (((1.0 if cx_v >= 0 else -1.0) - cx_v) ** 2 + cy_v**2)
 
-    r0_grid = np.concatenate([np.linspace(1.0005, 1.05, 20), np.linspace(1.06, 3.0, 60), np.linspace(3.2, 10.0, 20)])
-    th_coarse = np.linspace(0.0, math.pi, 181)
+    def min_g1_for_r0_e0_vec(h_v: float, r0_arr: np.ndarray, cos_th: np.ndarray, sin_th: np.ndarray, e_fl: float) -> float:
+        r0 = r0_arr[:, None]
+        ex = e_fl * r0 * cos_th[None, :]
+        ey = e_fl * r0 * sin_th[None, :]
+        dx_v = h_v * (r0 + ex)
+        dy_v = h_v * ey
+        d2 = dx_v * dx_v + dy_v * dy_v
+        cx_v = r0 - dx_v
+        cy_v = -dy_v
+        cn_v = np.hypot(cx_v, cy_v)
+        base = r0 * dx_v - 0.5 * d2
+
+        # Case 0: ||c|| >= 1
+        out = np.empty_like(base)
+        m0 = cn_v >= 1.0
+        out[m0] = base[m0]
+
+        # Case 1: radial projection valid
+        nz = cn_v > 1e-12
+        px = np.where(nz, cx_v / np.where(nz, cn_v, 1.0), 1.0)
+        py = np.where(nz, cy_v / np.where(nz, cn_v, 1.0), 0.0)
+        m1 = (~m0) & nz & ((px - r0) ** 2 + py * py <= d2 + 1e-12)
+        out[m1] = base[m1] + 0.25 * (1.0 - cn_v[m1]) ** 2
+
+        # Case 2: intersection of unit circle and Lipschitz ball
+        rem = (~m0) & (~m1)
+        g1x_v = (1.0 + r0 * r0 - d2) / (2.0 * r0)
+        m2 = rem & (np.abs(g1x_v) <= 1.0)
+        if np.any(m2):
+            sgn = np.where(cy_v[m2] >= 0.0, 1.0, -1.0)
+            g1y_v = sgn * np.sqrt(np.maximum(0.0, 1.0 - g1x_v[m2] ** 2))
+            out[m2] = base[m2] + 0.25 * ((g1x_v[m2] - cx_v[m2]) ** 2 + (g1y_v - cy_v[m2]) ** 2)
+
+        m3 = rem & (np.abs(g1x_v) > 1.0)
+        if np.any(m3):
+            sx = np.where(cx_v[m3] >= 0.0, 1.0, -1.0)
+            out[m3] = base[m3] + 0.25 * ((sx - cx_v[m3]) ** 2 + cy_v[m3] ** 2)
+
+        return float(np.min(out))
+
+    r0_grid = np.concatenate([np.geomspace(1.00001, 1.05, 80), np.geomspace(1.05, 6.0, 80)])
+    th_dense = np.linspace(0.0, math.pi, 721)
+    cos_dense = np.cos(th_dense)
+    sin_dense = np.sin(th_dense)
 
     for e_str in eps_grid:
         e_mp = mp.mpf(e_str)
@@ -306,28 +348,22 @@ def proof_3_cubic_and_r0_saddle() -> dict:
         for h_test in [0.5, 0.8, 1.0, h_fl]:
             d1_mp, _, _ = exact_1step_r01_mp(mp.mpf(repr(h_test)), e_mp)
             d1_fl = float(d1_mp)
-            for r0 in r0_grid:
-                for th in th_coarse:
-                    v = min_g1_for_r0_e0(h_test, float(r0), e_fl * float(r0) * math.cos(th), e_fl * float(r0) * math.sin(th))
-                    gap = v - d1_fl
-                    if gap < float(min_r0_gap):
-                        min_r0_gap = mp.mpf(gap)
-                    if gap < -1e-9:
-                        raise RuntimeError(
-                            f"REPLAN_TRIGGER_R0: r0={r0} gave v={v:.8f} < d1={d1_fl:.8f} at eps={e_fl}, h={h_test}"
-                        )
+            min_v = min_g1_for_r0_e0_vec(h_test, r0_grid, cos_dense, sin_dense, e_fl)
+            gap = min_v - d1_fl
+            if gap < float(min_r0_gap):
+                min_r0_gap = mp.mpf(gap)
+            if gap < -1e-12:
+                raise RuntimeError(
+                    f"REPLAN_TRIGGER_R0: r0>1 gave v={min_v:.10f} < d1={d1_fl:.10f} at eps={e_fl}, h={h_test}"
+                )
 
         # Binary search for Regime II -> Regime III phase boundary h_III(eps) in (h*(eps), 2/(1+eps))
         h_lo, h_hi = h_fl, 2.0 / (1.0 + e_fl) - 1e-5
-        for _ in range(28):
+        for _ in range(32):
             hm = 0.5 * (h_lo + h_hi)
-            d1_hm = min(min_g1_for_r0_e0(hm, 1.0, e_fl * math.cos(th), e_fl * math.sin(th)) for th in np.linspace(0.0, math.pi, 721))
-            r0_beats = False
-            for r0 in r0_grid:
-                if min(min_g1_for_r0_e0(hm, float(r0), e_fl * float(r0) * math.cos(th), e_fl * float(r0) * math.sin(th)) for th in th_coarse) < d1_hm - 1e-9:
-                    r0_beats = True
-                    break
-            if r0_beats:
+            d1_hm = float(exact_1step_r01_mp(mp.mpf(repr(hm)), e_mp)[0])
+            min_v = min_g1_for_r0_e0_vec(hm, r0_grid, cos_dense, sin_dense, e_fl)
+            if min_v < d1_hm - 1e-12:
                 h_hi = hm
             else:
                 h_lo = hm
@@ -335,6 +371,15 @@ def proof_3_cubic_and_r0_saddle() -> dict:
         assert h_iii > h_fl, f"Expected h_III > h* at eps={e_str}: {h_iii} vs {h_fl}"
         if float(e_str) == 0.0:
             assert abs(h_iii - math.sqrt(3.0)) < 1e-5, f"h_III(0)={h_iii} != sqrt(3)"
+        # Verify rounded-down 5-decimal value stays strictly in Regime II, and +5e-5 enters Regime III
+        h_iii_floor = math.floor(h_iii * 1e5) / 1e5
+        d1_fl_ck = float(exact_1step_r01_mp(mp.mpf(repr(h_iii_floor)), e_mp)[0])
+        min_v_fl_ck = min_g1_for_r0_e0_vec(h_iii_floor, r0_grid, cos_dense, sin_dense, e_fl)
+        assert min_v_fl_ck >= d1_fl_ck - 1e-12, f"Rounded-down h_III={h_iii_floor} leaked into Regime III at eps={e_str}: gap={min_v_fl_ck-d1_fl_ck}"
+        h_above = min(2.0 / (1.0 + e_fl) - 1e-6, h_iii + 5e-5)
+        d1_ab_ck = float(exact_1step_r01_mp(mp.mpf(repr(h_above)), e_mp)[0])
+        min_v_ab_ck = min_g1_for_r0_e0_vec(h_above, r0_grid, cos_dense, sin_dense, e_fl)
+        assert min_v_ab_ck < d1_ab_ck - 1e-12, f"h_III+5e-5={h_above} did not enter Regime III at eps={e_str}"
         h_iii_map[f"{float(e_str):.10g}"] = h_iii
 
     print(f"  [PASS] 60-digit saddle-point check: max |Delta_cubic - Delta_eval| = {mp.nstr(max_saddle_err, 5)}")
