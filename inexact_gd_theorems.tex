@@ -1,0 +1,284 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=0.80in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{microtype}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  urlcolor=blue!60!black,
+  citecolor=blue!60!black,
+  pdftitle={Exact Worst-Case Convergence and Optimal Learning Rates for Relatively Inexact Weakly Convex Gradient Descent},
+  pdfauthor={Nikolas Panayiotou}
+}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
+\newtheorem{lemma}[theorem]{Lemma}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\F}{\mathcal{F}}
+\DeclareMathOperator{\atan2}{atan2}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+
+\title{\textbf{Exact Worst-Case Convergence and\\Optimal Learning Rates for Relatively Inexact\\Weakly Convex Gradient Descent}}
+\author{Nikolas Panayiotou\thanks{Independent researcher. Derivations, symbolic certificates (\texttt{SymPy}), high-precision numerical checks (60-digit \texttt{mpmath}), and verification scripts were developed with AI assistance and checked deterministically; code and data are available at \url{https://github.com/Patentas6/inexact-nonconvex-gd-theorem}.}}
+\date{December 23, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+I characterize the worst-case convergence rate and minimax-optimal constant learning rate $h^*(\varepsilon, \rho)$ (physical stepsize $\gamma^* = h^*(\varepsilon,\rho)/L$) of \emph{relatively inexact gradient descent},
+\[
+x_{k+1} = x_k - \frac{h}{L}\tilde{g}_k, \qquad \|\tilde{g}_k - \nabla f(x_k)\| \le \varepsilon \|\nabla f(x_k)\|, \qquad \varepsilon \in [0, 1),
+\]
+over the two-parameter class of $L$-smooth, $\rho$-weakly convex functions $f \in \F_{-\rho, L}(\R^m)$ bounded below by $f_* = \inf f > -\infty$, for all $(\rho, \varepsilon) \in [0, L] \times [0, 1)$. For the smooth nonconvex base case ($\rho = L$), I prove an exact three-regime single-step progress law, a closed-form cubic equation determining $h^*(\varepsilon) > 1$ strictly for every $\varepsilon \in [0, 1)$, and an explicit 2D period-2 zigzag with a global $C^{1,1}$ lower-bounded extension proving all-$N$ unimprovability (\texttt{Upper == Lower}, $m \ge 2$) for all $h \le h_{\mathrm{III}}(\varepsilon)$. Across the full $(\rho, \varepsilon)$ plane, I establish the unified square-completion and global $C^{1,1}$ interpolation framework, separating the 30-point lookup table cleanly into 26 all-$N$-exact entries (\texttt{Phase~A} and \texttt{Phase~B-collision}) and 4 rigorous 1-step-derived upper bounds (\texttt{Phase~B-interior} at $\rho = 0$, $\varepsilon \in (0, 0.25]$). Every symbolic identity, 60-digit root, and tightness witness is verified deterministically in \texttt{SymPy} and \texttt{mpmath}.
+\end{abstract}
+
+\section{Setup and Context}
+
+Let $f \in \F_{-\rho, L}(\R^m)$ be $L$-smooth and $\rho$-weakly convex ($\rho \in [0, L]$), meaning that $x \mapsto f(x) + \frac{\rho}{2}\|x\|^2$ is convex and $(L+\rho)$-smooth, with $f_* := \inf_{x\in\R^m} f(x) > -\infty$. Given a normalized constant learning rate $h > 0$ (physical stepsize $\gamma = h/L$) and relative gradient error tolerance $\varepsilon \in [0, 1)$, relatively inexact gradient descent produces
+\[
+x_{k+1} = x_k - \frac{h}{L}(g_k + e_k), \qquad g_k := \nabla f(x_k), \qquad \|e_k\| \le \varepsilon \|g_k\|.
+\]
+Rescaling function values by $L$, set $L = 1$ and write $\rho \in [0, 1]$ for the normalized weak-convexity ratio $\rho/L$.
+
+This problem bridges two lines of Performance Estimation Problem (PEP) research:
+\begin{itemize}
+  \item Setting $\varepsilon = 0$ recovers the exact-gradient weakly convex convergence rates of Rotaru, Glineur, and Patrinos~\cite{RGP2026}, including $h^*(0,1) = 2/\sqrt{3}$ ($\rho = L$) and $h^*(0,0) = 3/2$ ($\rho = 0$).
+  \item Setting $\rho = 0$ extends the relatively inexact \emph{convex} GD analyses of Vernimmen and Glineur~\cite{VG2025} and Zhao~\cite{Zhao2026} to gradient-norm convergence across all iteration counts $N \ge 1$.
+\end{itemize}
+Unlike standard descent-lemma bounds ($\Delta_{\mathrm{textbook}}(\varepsilon) = \frac{1-\varepsilon^2}{2}$, attained at $h = 1$), the framework below exploits the exact necessary and sufficient interpolation conditions of Taylor, Hendrickx, and Glineur~\cite[Theorem~3.10]{THG2017} for $\F_{-\rho, 1}$:
+\begin{equation}\label{eq:interp}
+I_{i,j}^{(\rho)} := (f_i - f_j) - \left(\langle g_i, x_i - x_j\rangle - \frac{1}{2}\|x_i - x_j\|^2 + \frac{1}{2(1+\rho)}\|g_j - (g_i - (x_i - x_j))\|^2\right) \ge 0.
+\end{equation}
+
+\section{Thought Process and Proof Strategy}
+
+Before presenting the formal derivations, I summarize the three conceptual steps behind the proof:
+\begin{enumerate}
+  \item \textbf{Single-step geometry explains why $h^*(\varepsilon) > 1$ persists under noise.} For one step $d = x_0 - x_1 = h(g_0 + e_0)$, the interpolation inequality~\eqref{eq:interp} determines the tightest possible function drop $f_0 - f_1$ in closed form. At small stepsizes ($h \le 1$, Regime~I), the adversary simply shrinks the gradient collinearly ($e_0 = -\varepsilon g_0$). Once $h > 1$, shrinking alone leaves slack in the smoothness constraint $\|g_1 - g_0\| \le \|d\|$, forcing the adversary to rotate the step error orthogonally to $d$ while saturating the Lipschitz sphere. Balancing the chord angle $\alpha$ against the error angle $\phi^* = \arcsin\varepsilon$ reduces the minimax problem to a single cubic polynomial $P_\varepsilon(t)$, whose sign at the $h = 1$ threshold proves $h^*(\varepsilon) > 1$ strictly for every $\varepsilon \in [0, 1)$.
+  \item \textbf{Unit-gradient ($r_0 = 1$) vs.\ amplified-gradient ($r_0 > 1$) branches explain the phase structure.} Because any single-step bound requires $\min(\|g_0\|, \|g_1\|) \ge 1$, the adversary may choose $r_0 = \|g_0\| > 1$ (with $\|g_1\| = 1$). When $\rho = L$ and $h \le h_{\mathrm{III}}(\varepsilon)$, $r_0 = 1$ always wins, so the worst-case step starts and ends at unit gradient norm and can be chained identically forever. As $\rho \to 0$ with small $\varepsilon \in (0, 0.25]$, an interior $r_0 > 1$ minimum dips strictly below the $r_0 = 1$ curve (\texttt{Phase~B-interior}). I explicitly do \emph{not} claim all-$N$ tightness on those four points, because a strict $r_0 > 1$ contraction cannot be repeated per iteration at unit norm; it remains a rigorous valid 1-step-derived upper bound.
+  \item \textbf{Period-2 reflections and conjugate extension certify all-$N$ global tightness.} Whenever $r_0 = 1$ is optimal, rotating consecutive steps with alternating reflections builds an explicit 2D zigzag trajectory ($m \ge 2$) whose even iterates drift along a constant vector. To prove this discrete sequence extends to a \emph{globally} smooth, $\rho$-weakly convex, lower-bounded function $f_{\mathrm{ext}} \in \F_{-\rho, 1}(\R^2)$ with $f_{\mathrm{ext}}(x) \ge f_*$ everywhere, I apply the quadratic-max conjugate construction of~\cite{THG2017} and verify global lower boundedness in three lines via Jensen's inequality.
+\end{enumerate}
+
+\section{Nonconvex Base Theorem ($\rho = L$)}
+
+Set $\rho = L = 1$ and define the single-step worst-case progress function for $h \in (0, \frac{2}{1+\varepsilon})$:
+\[
+\Delta^*(h, \varepsilon) := \inf_{\substack{f \in \F_{-1, 1} \\ \|g_0\| \ge 1,\; \|g_1\| \ge 1 \\ \|e_0\| \le \varepsilon \|g_0\|}} \big(f(x_0) - f(x_1)\big), \qquad d := x_0 - x_1 = h(g_0 + e_0).
+\]
+
+\begin{theorem}[Exact Three-Regime Rate for $\rho = L$]\label{thm:base}
+For every $\varepsilon \in [0, 1)$ and $h \in (0, \frac{2}{1+\varepsilon})$, let $I_{0,1}, I_{1,0}$ be as in~\eqref{eq:interp} with $\rho = 1$.
+\begin{enumerate}
+  \item \textbf{Reduction:} A pair $((x_0,f_0,g_0),(x_1,f_1,g_1))$ is $\F_{-1,1}$-interpolable if and only if $I_{0,1} \ge 0$ and $I_{1,0} \ge 0$. Adding them yields $I_{0,1} + I_{1,0} = \frac{1}{2}(\|d\|^2 - \|g_0 - g_1\|^2) \ge 0$, i.e., $\|g_0 - g_1\| \le \|d\|$, and the minimum admissible drop equals
+  \begin{equation}\label{eq:drop1}
+  f_0 - f_1 = \langle g_0, d\rangle - \frac{1}{2}\|d\|^2 + \frac{1}{4}\|g_1 - (g_0 - d)\|^2.
+  \end{equation}
+  \item \textbf{Three Operating Regimes:} There exists a critical threshold $h_{\mathrm{III}}(\varepsilon) \in (h^*(\varepsilon), \frac{2}{1+\varepsilon})$, with $h_{\mathrm{III}}(0) = \sqrt{3}$, such that:
+  \begin{itemize}
+    \item \emph{Regime~I ($0 < h \le 1$):} Worst-case error is collinear shrinking ($e_0 = -\varepsilon g_0$, $\|g_0\|=\|g_1\|=1$), yielding
+    \[
+    \Delta_{\mathrm{I}}(h, \varepsilon) = h(1 - \varepsilon) - \frac{1}{4}h^2(1 - \varepsilon)^2, \qquad \Delta^*(1, \varepsilon) = \frac{1}{4}(1 - \varepsilon)(3 + \varepsilon).
+    \]
+    \item \emph{Regime~II ($1 < h \le h_{\mathrm{III}}(\varepsilon)$):} Worst-case occurs at $\|g_0\| = \|g_1\| = 1$ with Lipschitz saturation $\|g_0 - g_1\| = \|d\| =: D(\theta)$, giving
+    \begin{equation}\label{eq:regII}
+    \Delta_{\mathrm{II}}(h, \varepsilon) = \min_{\theta \in [0, \pi]} \sin(2\alpha(\theta))\,\cos\big(\alpha(\theta) + \phi(\theta)\big),
+    \end{equation}
+    where $d(\theta) = h(1 + \varepsilon\cos\theta,\, \varepsilon\sin\theta)$, $D(\theta) = \|d(\theta)\|$, $\sin\alpha(\theta) = D(\theta)/2$, and
+    \[
+    \phi(\theta) = \atan2\!\big(h\varepsilon\sin\theta,\; h(1+\varepsilon\cos\theta)\big).
+    \]
+    \item \emph{Regime~III ($h_{\mathrm{III}}(\varepsilon) < h < \frac{2}{1+\varepsilon}$):} Amplified initial gradients $r_0 = \|g_0\| > 1$ become strictly optimal, reducing $\Delta^*$ until $\Delta^* \to 0$ at $h_{\max}(\varepsilon) = \frac{2}{1+\varepsilon}$. (At $\varepsilon = 0$, $\Delta(r_0) = \frac{h}{4}(1 + (3 - h^2)r_0^2)$, giving $h_{\mathrm{III}}(0) = \sqrt{3}$ explicitly.)
+  \end{itemize}
+  \item \textbf{All-$N$ Guarantee:} For every $h \in (0, h_{\mathrm{III}}(\varepsilon)]$, $N \ge 1$, $m \ge 1$, $f \in \F_{-L, L}(\R^m)$ bounded below by $f_*$, and $\|e_k\| \le \varepsilon\|g_k\|$,
+  \begin{equation}\label{eq:rate}
+  \min_{0 \le k \le N} \|\nabla f(x_k)\|^2 \le \frac{L\big(f(x_0) - f_*\big)}{N\,\Delta^*(h, \varepsilon) + \tfrac{1}{2}}.
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Derivation of~\eqref{eq:regII} and~\eqref{eq:rate}]
+By rotational invariance set $g_0 = (1,0)$ and write $d = D(\cos\phi, \sin\phi)$ with $\phi \in [0, \pi]$. When $\|g_0\| = \|g_1\| = 1$ and the Lipschitz constraint is saturated ($\|g_1 - g_0\| = \|d\| = D$), expanding $\|g_1 - g_0 + d\|^2$ gives
+\[
+\frac{1}{4}\|g_1 - g_0 + d\|^2 = \frac{1}{4}\big(\|g_1 - g_0\|^2 + \|d\|^2 + 2\langle g_1 - g_0, d\rangle\big) = \frac{1}{2}\|d\|^2 + \frac{1}{2}\langle g_1 - g_0, d\rangle.
+\]
+Substituting this into~\eqref{eq:drop1} cancels the $-\frac{1}{2}\|d\|^2$ term identically:
+\[
+f_0 - f_1 = \langle g_0, d\rangle + \frac{1}{2}\langle g_1 - g_0, d\rangle = \frac{1}{2}\langle g_0 + g_1, d\rangle.
+\]
+Parametrizing the unit vector $g_1 = (\cos\beta, \sin\beta)$, the saturation condition $\|g_1 - g_0\|^2 = 2 - 2\cos\beta = 4\sin^2(\beta/2) = D^2$ yields $\sin|\beta/2| = D/2 =: \sin\alpha$ ($\alpha \in (0, \pi/2)$), so $\beta = \pm 2\alpha$. Since $\phi \ge 0$, the smaller inner product occurs at $\beta = -2\alpha$, where $g_0 + g_1 = 2\cos\alpha\,(\cos\alpha, -\sin\alpha)$. Hence
+\[
+f_0 - f_1 = D\cos\alpha\,(\cos\alpha\cos\phi - \sin\alpha\sin\phi) = 2\sin\alpha\cos\alpha\cos(\alpha + \phi) = \sin(2\alpha)\cos(\alpha + \phi).
+\]
+At $h = 1$, minimizing over $\theta$ occurs at $\theta = \pi$ ($\phi = 0$, $D = 1 - \varepsilon$), where $\sin(2\alpha)\cos\alpha = 2\sin\alpha(1 - \sin^2\alpha) = (1-\varepsilon)(1 - (1-\varepsilon)^2/4) = \frac{1}{4}(1-\varepsilon)(3+\varepsilon)$, matching Regime~I continuously. Finally, summing $f(x_k) - f(x_{k+1}) \ge \Delta^*(h,\varepsilon)\min_{0\le j\le N}\|g_j\|^2$ for $k=0,\dots,N-1$ and adding $I_{N,*}$ ($f(x_N) - f_* \ge \frac{1}{2}\|g_N\|^2 \ge \frac{1}{2}\min_{0\le j\le N}\|g_j\|^2$) yields~\eqref{eq:rate}.
+\end{proof}
+
+\begin{theorem}[Exact Minimax-Optimal Learning Rate for $\rho = L$]\label{thm:cubic}
+For every $\varepsilon \in [0, 1)$, the rate $\Delta^*(h, \varepsilon)$ is uniquely maximized over $h \in (0, \frac{2}{1+\varepsilon})$ at $h^*(\varepsilon)$ determined by the cubic polynomial
+\begin{equation}\label{eq:cubic}
+P_\varepsilon(t) := \varepsilon t^3 - 2\sqrt{1 - \varepsilon^2}\,t^2 - 2\varepsilon t + \sqrt{1 - \varepsilon^2} = 0.
+\end{equation}
+Specifically, $P_\varepsilon$ has a unique root $t^*(\varepsilon) \in (0, 1/\sqrt{2}]$. Setting $\alpha^* = \arctan t^*(\varepsilon)$ gives
+\[
+h^*(\varepsilon) = \frac{2\,t^*(\varepsilon)}{\sqrt{(1 - \varepsilon^2)\big(1 + (t^*(\varepsilon))^2\big)}}, \qquad \Delta^*_{\mathrm{opt}}(\varepsilon) = \sin(2\alpha^*)\,\cos(\alpha^* + \arcsin\varepsilon),
+\]
+and $h^*(\varepsilon) > 1$ strictly for every $\varepsilon \in [0, 1)$.
+\end{theorem}
+
+\begin{proof}
+In Regime~II, $\phi(\theta) = \atan2(\varepsilon\sin\theta, 1+\varepsilon\cos\theta)$ ranges over $[0, \arcsin\varepsilon]$, attaining its maximum $\phi^* = \arcsin\varepsilon$ uniquely when $\cos\theta^* = -\varepsilon$ (i.e., orthogonal step error $\langle e_0, d\rangle = 0$, so $D = h\sqrt{1-\varepsilon^2}$). For fixed $D = 2\sin\alpha$, $\sin(2\alpha)\cos(\alpha+\phi)$ is decreasing in $\phi$ on $[0, \arcsin\varepsilon]$, so the saddle point sits at $\phi = \phi^* = \arcsin\varepsilon$. Differentiating $\psi(\alpha) := \sin(2\alpha)\cos(\alpha + \phi^*)$ yields
+\[
+\psi'(\alpha) = 2\cos(2\alpha)\cos(\alpha + \phi^*) - \sin(2\alpha)\sin(\alpha + \phi^*).
+\]
+Substituting $\sin\phi^* = \varepsilon$, $\cos\phi^* = \sqrt{1-\varepsilon^2}$, and $t = \tan\alpha$ ($\sin 2\alpha = \frac{2t}{1+t^2}$, $\cos 2\alpha = \frac{1-t^2}{1+t^2}$) gives
+\[
+\psi'(\alpha) = \frac{2}{(1 + t^2)^{3/2}}\Big((1 - t^2)(\sqrt{1-\varepsilon^2} - \varepsilon t) - t(t\sqrt{1-\varepsilon^2} + \varepsilon)\Big) = \frac{2}{(1 + t^2)^{3/2}}\,P_\varepsilon(t).
+\]
+Uniqueness on $(0, 1/\sqrt{2}]$ follows from $P_\varepsilon(0) = \sqrt{1-\varepsilon^2} > 0$, $P_\varepsilon(1/\sqrt{2}) = -\frac{3\varepsilon}{2\sqrt{2}} \le 0$, and $P'_\varepsilon(t) = 3\varepsilon t^2 - 4\sqrt{1-\varepsilon^2}\,t - 2\varepsilon < 0$ (since $3\varepsilon t^2 - 2\varepsilon \le -\varepsilon/2 \le 0$). Thus $t^*(\varepsilon)$ is the unique maximizer, and $D^* = 2\sin\alpha^* = h^*(\varepsilon)\sqrt{1-\varepsilon^2}$ yields the closed form for $h^*(\varepsilon)$.
+
+To prove $h^*(\varepsilon) > 1$ strictly, evaluate $P_\varepsilon$ at $t_1 := \sqrt{\frac{1-\varepsilon^2}{3+\varepsilon^2}}$ (which corresponds to $h = 1$):
+\[
+P_\varepsilon(t_1) = \frac{\sqrt{1-\varepsilon^2}(1+3\varepsilon^2)}{3+\varepsilon^2} - \frac{\varepsilon\sqrt{1-\varepsilon^2}(5+3\varepsilon^2)}{(3+\varepsilon^2)^{3/2}}.
+\]
+The difference of squares of the two numerators (after factoring out $\sqrt{1-\varepsilon^2}/(3+\varepsilon^2)^{3/2}$) equals
+\[
+(3+\varepsilon^2)(1+3\varepsilon^2)^2 - \varepsilon^2(5+3\varepsilon^2)^2 \equiv 3(1-\varepsilon^2)^2 > 0 \qquad \forall\,\varepsilon \in [0, 1).
+\]
+Thus $P_\varepsilon(t_1) > 0$, and since $P_\varepsilon$ is strictly decreasing on $(0, 1/\sqrt{2}]$, $t^*(\varepsilon) > t_1$, hence $h^*(\varepsilon) > 1$. At $\varepsilon = 0$, \eqref{eq:cubic} reduces to $-2t^2 + 1 = 0$, giving $t^* = 1/\sqrt{2}$, $h^*(0) = 2/\sqrt{3}$, and $\Delta^*_{\mathrm{opt}}(0) = \frac{4}{3\sqrt{3}}$, recovering~\cite{RGP2026}.
+\end{proof}
+
+\begin{theorem}[All-$N$ Tightness and Global $C^{1,1}$ Witness]\label{thm:tight}
+For every $\rho \in [0, 1]$, every $m \ge 2$, every $N \ge 1$, and every $(h, \varepsilon, \rho)$ whose single-step worst case is attained at $\|g_0\| = \|g_1\| = 1$ (in particular, all $\rho = 1$ with $h \le h_{\mathrm{III}}(\varepsilon)$), bound~\eqref{eq:rate} is exact and unimprovable (\texttt{Upper == Lower}).
+\end{theorem}
+
+\begin{proof}
+Fix $g_0 = (1,0)$ and let $(d, g_1)$ attain $\Delta^*(h, \varepsilon, \rho)$ with $\|g_1\| = 1$ and $\beta = \atan2(g_{1,y}, g_{1,x})$. Define $N+1$ iterates in $\R^2$ by alternating reflections:
+\[
+d^{(k)} = R_{\theta_k}\begin{pmatrix} d_x \\ (-1)^k d_y \end{pmatrix}, \qquad x_{k+1} = x_k - d^{(k)}, \qquad g_{k+1} = R_{\theta_{k+1}}\begin{pmatrix} 1 \\ 0 \end{pmatrix}, \qquad f_k = -k\,\Delta^*(h,\varepsilon,\rho),
+\]
+where $\theta_{2j} = 0$, $\theta_{2j+1} = \beta$, and append the minimizer $(x_*, f_*, 0) := (x_N - g_N,\, f_N - \frac{1}{2},\, 0)$. Setting $h_i := f_i + \frac{\rho}{2}\|x_i\|^2$, $q_i := g_i + \rho x_i$, $\phi_i^*(y) := -h_i + \langle y, x_i\rangle + \frac{1}{2(1+\rho)}\|y - q_i\|^2$, and $\psi(y) := \max_i \phi_i^*(y)$, define $f_{\mathrm{ext}}(x) := \psi^*(x) - \frac{\rho}{2}\|x\|^2$. Because each $\phi_i^*$ is $\frac{1}{1+\rho}$-strongly convex, $\psi^*$ is convex and $(1+\rho)$-smooth, so $f_{\mathrm{ext}} \in \F_{-\rho, 1}(\R^2)$. Pairwise interpolation $I_{i,j}^{(\rho)} \ge 0$ guarantees $\phi_j^*(q_j) \ge \phi_i^*(q_j)$ for all $i, j$, hence $f_{\mathrm{ext}}(x_k) = f_k$ and $\nabla f_{\mathrm{ext}}(x_k) = g_k$. Finally, by epigraph convex-hull duality and Jensen's inequality on $\|\cdot\|^2$,
+\[
+f_{\mathrm{ext}}(x) - f_* = \inf_{\substack{\theta \ge 0,\; \sum\theta_i = 1 \\ \sum\theta_i z_i = x}} \left[\sum_i \theta_i\Big(f_i + \langle g_i, z_i - x_i\rangle + \frac{1}{2}\|z_i - x_i\|^2 - f_*\Big) + \frac{\rho}{2}\Big(\sum_i \theta_i\|z_i\|^2 - \|x\|^2\Big)\right] \ge 0
+\]
+for every $x \in \R^2$, since $\min_z \big(f_i + \langle g_i, z - x_i\rangle + \frac{1}{2}\|z - x_i\|^2\big) = f_i - \frac{1}{2}\|g_i\|^2 \ge f_N - \frac{1}{2} = f_*$ and $\sum_i \theta_i \|z_i\|^2 \ge \|x\|^2$.
+\end{proof}
+
+\begin{table}[ht]
+\centering
+\caption{Quantized training benchmarks for $\rho = L$ (\texttt{verify\_theorem.py}). Optimal normalized learning rate $h^*(\varepsilon)$ (physical stepsize $\gamma^* = h^*(\varepsilon)/L$) and $\Delta^*_{\mathrm{opt}}$ are verified to 60 digits in \texttt{mpmath}; $h_{\mathrm{III}}(\varepsilon)$ is rounded \emph{down} to 5 decimal places so every printed value strictly lies in Regime~II ($h \le h_{\mathrm{III}}(\varepsilon)$).}
+\label{tab:base}
+\footnotesize
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Training / Compression Regime & $\varepsilon$ & Optimal $h^*(\varepsilon)$ & $\Delta^*_{\mathrm{opt}}$ & Textbook $\frac{1-\varepsilon^2}{2}$ & Speedup & $h_{\mathrm{III}}(\varepsilon)$ & $h_{\max}(\varepsilon)$ \\
+\midrule
+\textbf{FP32} (Exact) & 0.000000 & 1.154701 & 0.769800 & 0.500000 & \textbf{1.5396$\times$} & 1.73205 & 2.00000 \\
+\textbf{BF16} ($\approx 2^{-8}$) & 0.003906 & 1.153112 & 0.767670 & 0.499992 & \textbf{1.5354$\times$} & 1.72568 & 1.99222 \\
+\textbf{FP8 E4M3} ($\approx 2^{-4}$) & 0.062500 & 1.130798 & 0.734850 & 0.498047 & \textbf{1.4755$\times$} & 1.63599 & 1.88235 \\
+\textbf{FP8 E5M2} ($\approx 2^{-3}$) & 0.125000 & 1.109842 & 0.698074 & 0.492188 & \textbf{1.4183$\times$} & 1.55103 & 1.77778 \\
+\textbf{INT4 / FP4} & 0.250000 & 1.075388 & 0.619207 & 0.468750 & \textbf{1.3210$\times$} & 1.40797 & 1.60000 \\
+\textbf{Aggressive Quant} & 0.300000 & 1.064006 & 0.585716 & 0.455000 & \textbf{1.2873$\times$} & 1.35903 & 1.53846 \\
+\textbf{Heavy Compression} & 0.500000 & 1.029644 & 0.440797 & 0.375000 & \textbf{1.1755$\times$} & 1.19971 & 1.33333 \\
+\textbf{Extreme Noise} & 0.700000 & 1.009731 & 0.278271 & 0.255000 & \textbf{1.0913$\times$} & 1.08636 & 1.17647 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Grand Unified Theorem ($\rho \in [0, L]$)}
+
+For general weak convexity $\rho \in [0, 1]$ ($L = 1$), the unified interpolation condition~\eqref{eq:interp} yields three exact algebraic relations (all verified in \texttt{SymPy}):
+\begin{enumerate}
+  \item \textbf{Unified Feasibility Ball ($I_{0,1}^{(\rho)} + I_{1,0}^{(\rho)} \ge 0$):} Multiplying by $(1+\rho)$ isolates the exact Euclidean ball bounding $g_1$:
+  \[
+  \left\|g_1 - \Big(g_0 - \frac{1-\rho}{2}\,d\Big)\right\| \le \frac{1+\rho}{2}\,\|d\|.
+  \]
+  \item \textbf{Exact Regime~I Formula ($0 < h \le 1$):} For collinear shrinking $d = h(1-\varepsilon)g_0$ with unit gradients $\|g_0\| = \|g_1\| = 1$,
+  \[
+  \Delta_{\mathrm{I}}(h, \varepsilon, \rho) = h(1-\varepsilon) - \frac{\rho}{2(1+\rho)}\,h^2(1-\varepsilon)^2.
+  \]
+  At $\rho = 0$ (convex) the quadratic penalty vanishes; at $\rho = 1$ (nonconvex) it recovers Theorem~\ref{thm:base}.
+  \item \textbf{Three Global Optimality Phases:} Maximizing $\Delta^*(h,\varepsilon,\rho) = \min_{r_0\ge 1, e_0, g_1}\Delta$ over $h$ produces:
+  \begin{itemize}
+    \item \emph{Phase~A (Interior $r_0 = 1$ Saddle):} Smooth peak inside the unit-gradient boundary ($r_0 = 1$ optimal at and strictly above $h^*$). By Theorem~\ref{thm:tight}, bound~\eqref{eq:rate} is \textbf{all-$N$ exact} ($m \ge 2$).
+    \item \emph{Phase~B-collision ($r_0 = 1$ / $r_0 > 1$ Intersection):} $h^*$ sits at the exact intersection of the $r_0 = 1$ and $r_0 > 1$ branches (at $\rho = 0.10, \varepsilon = 0$ and $\rho = 0, \varepsilon = 0$, recovering $h^*(0,0) = 3/2$, $\Delta^* = 3/2$, $3.0000\times$ textbook). By Theorem~\ref{thm:tight}, bound~\eqref{eq:rate} is \textbf{all-$N$ exact} ($m \ge 2$).
+    \item \emph{Phase~B-interior (Strict $r_0 > 1$ Peak):} $h^*$ maximizes the $r_0 > 1$ branch strictly below the $r_0 = 1$ curve ($\Delta^*(r_0 > 1) < \Delta^*(r_0 = 1)$). Bound~\eqref{eq:rate} remains a \textbf{rigorous valid 1-step-derived upper bound}, not claimed all-$N$ tight.
+  \end{itemize}
+\end{enumerate}
+
+\begin{table}[ht]
+\centering
+\caption{Complete 30-point $(\rho/L, \varepsilon)$ lookup table (\texttt{verify\_unified\_theorem.py}). Here $h^*(\varepsilon,\rho)$ is the normalized optimal learning rate (physical stepsize $h^*/L$). All 26 \texttt{Phase~A} and \texttt{Phase~B-collision} entries satisfy exact all-$N$ tightness ($m \ge 2$); the 4 \texttt{Phase~B-interior} entries are rigorous 1-step-derived upper bounds (UB).}
+\label{tab:unified}
+\scriptsize
+\setlength{\tabcolsep}{4.0pt}
+\begin{tabular}{rlrrrrrrrrl}
+\toprule
+$\rho/L$ & Regime & $\varepsilon$ & $h^*(\varepsilon,\rho)$ & $\Delta^*_{\mathrm{opt}}$ & $\Delta_{r_0=1}$ & $r_0^*$ & Textbook & Speedup & Phase & Tightness \\
+\midrule
+1.00 & FP32 & 0.000000 & 1.154701 & 0.769800 & 0.769800 & 1.0000 & 0.500000 & \textbf{1.5396$\times$} & Phase A & All-$N$ exact \\
+1.00 & BF16 & 0.003906 & 1.153112 & 0.767670 & 0.767670 & 1.0000 & 0.499992 & \textbf{1.5354$\times$} & Phase A & All-$N$ exact \\
+1.00 & FP8 E4M3 & 0.062500 & 1.130798 & 0.734850 & 0.734850 & 1.0000 & 0.498047 & \textbf{1.4755$\times$} & Phase A & All-$N$ exact \\
+1.00 & FP8 E5M2 & 0.125000 & 1.109842 & 0.698074 & 0.698074 & 1.0000 & 0.492188 & \textbf{1.4183$\times$} & Phase A & All-$N$ exact \\
+1.00 & FP4/INT4 & 0.250000 & 1.075388 & 0.619207 & 0.619207 & 1.0000 & 0.468750 & \textbf{1.3210$\times$} & Phase A & All-$N$ exact \\
+1.00 & Heavy & 0.500000 & 1.029644 & 0.440797 & 0.440797 & 1.0000 & 0.375000 & \textbf{1.1755$\times$} & Phase A & All-$N$ exact \\
+\midrule
+0.50 & FP32 & 0.000000 & 1.258887 & 0.894969 & 0.894969 & 1.0000 & 0.500000 & \textbf{1.7899$\times$} & Phase A & All-$N$ exact \\
+0.50 & BF16 & 0.003906 & 1.256214 & 0.891715 & 0.891715 & 1.0000 & 0.499992 & \textbf{1.7835$\times$} & Phase A & All-$N$ exact \\
+0.50 & FP8 E4M3 & 0.062500 & 1.218670 & 0.842749 & 0.842749 & 1.0000 & 0.498047 & \textbf{1.6921$\times$} & Phase A & All-$N$ exact \\
+0.50 & FP8 E5M2 & 0.125000 & 1.183431 & 0.790197 & 0.790197 & 1.0000 & 0.492188 & \textbf{1.6055$\times$} & Phase A & All-$N$ exact \\
+0.50 & FP4/INT4 & 0.250000 & 1.125556 & 0.684079 & 0.684079 & 1.0000 & 0.468750 & \textbf{1.4594$\times$} & Phase A & All-$N$ exact \\
+0.50 & Heavy & 0.500000 & 1.048947 & 0.467032 & 0.467032 & 1.0000 & 0.375000 & \textbf{1.2454$\times$} & Phase A & All-$N$ exact \\
+\midrule
+0.25 & FP32 & 0.000000 & 1.378238 & 1.039580 & 1.039580 & 1.0000 & 0.500000 & \textbf{2.0792$\times$} & Phase A & All-$N$ exact \\
+0.25 & BF16 & 0.003906 & 1.374136 & 1.034788 & 1.034788 & 1.0000 & 0.499992 & \textbf{2.0696$\times$} & Phase A & All-$N$ exact \\
+0.25 & FP8 E4M3 & 0.062500 & 1.316843 & 0.964135 & 0.964135 & 1.0000 & 0.498047 & \textbf{1.9358$\times$} & Phase A & All-$N$ exact \\
+0.25 & FP8 E5M2 & 0.125000 & 1.263672 & 0.891150 & 0.891150 & 1.0000 & 0.492188 & \textbf{1.8106$\times$} & Phase A & All-$N$ exact \\
+0.25 & FP4/INT4 & 0.250000 & 1.177772 & 0.751625 & 0.751625 & 1.0000 & 0.468750 & \textbf{1.6035$\times$} & Phase A & All-$N$ exact \\
+0.25 & Heavy & 0.500000 & 1.067390 & 0.491837 & 0.491837 & 1.0000 & 0.375000 & \textbf{1.3116$\times$} & Phase A & All-$N$ exact \\
+\midrule
+0.10 & FP32 & 0.000000 & 1.535654 & 1.242616 & 1.242616 & 1.0000 & 0.500000 & \textbf{2.4852$\times$} & Phase B-coll. & All-$N$ exact \\
+0.10 & BF16 & 0.003906 & 1.529291 & 1.235004 & 1.235004 & 1.0000 & 0.499992 & \textbf{2.4700$\times$} & Phase A & All-$N$ exact \\
+0.10 & FP8 E4M3 & 0.062500 & 1.439328 & 1.125983 & 1.125983 & 1.0000 & 0.498047 & \textbf{2.2608$\times$} & Phase A & All-$N$ exact \\
+0.10 & FP8 E5M2 & 0.125000 & 1.358609 & 1.019286 & 1.019286 & 1.0000 & 0.492188 & \textbf{2.0709$\times$} & Phase A & All-$N$ exact \\
+0.10 & FP4/INT4 & 0.250000 & 1.233981 & 0.829924 & 0.829924 & 1.0000 & 0.468750 & \textbf{1.7705$\times$} & Phase A & All-$N$ exact \\
+0.10 & Heavy & 0.500000 & 1.084527 & 0.516583 & 0.516583 & 1.0000 & 0.375000 & \textbf{1.3776$\times$} & Phase A & All-$N$ exact \\
+\midrule
+0.00 & FP32 & 0.000000 & 1.500000 & 1.500000 & 1.500000 & 1.0000 & 0.500000 & \textbf{3.0000$\times$} & Phase B-coll. & All-$N$ exact \\
+0.00 & BF16 & 0.003906 & 1.495187 & 1.488993 & 1.489346 & 1.1527 & 0.499992 & \textbf{2.9780$\times$} & Phase B-int. & 1-step UB \\
+0.00 & FP8 E4M3 & 0.062500 & 1.427612 & 1.333325 & 1.338387 & 1.1225 & 0.498047 & \textbf{2.6771$\times$} & Phase B-int. & 1-step UB \\
+0.00 & FP8 E5M2 & 0.125000 & 1.364081 & 1.184577 & 1.193016 & 1.0932 & 0.492188 & \textbf{2.4068$\times$} & Phase B-int. & 1-step UB \\
+0.00 & FP4/INT4 & 0.250000 & 1.258609 & 0.929897 & 0.932890 & 1.0429 & 0.468750 & \textbf{1.9838$\times$} & Phase B-int. & 1-step UB \\
+0.00 & Heavy & 0.500000 & 1.099813 & 0.542729 & 0.542729 & 1.0000 & 0.375000 & \textbf{1.4473$\times$} & Phase A & All-$N$ exact \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Deterministic Verification}
+
+All results are reproduced end-to-end by two standalone Python scripts in the repository (archived machine output in \texttt{theorem\_results.json} and \texttt{unified\_results.json}):
+\begin{itemize}
+  \item \texttt{verify\_theorem.py}: Verifies every symbolic identity of Theorems~\ref{thm:base}--\ref{thm:tight} in \texttt{SymPy}, computes 60-digit \texttt{mpmath} roots of $P_\varepsilon(t) = 0$ and floored $h_{\mathrm{III}}(\varepsilon)$ bounds, and checks $N = 20$ period-2 zigzag interpolation constraints and global lower boundedness.
+  \item \texttt{verify\_unified\_theorem.py}: Verifies unified $\F_{-\rho, 1}$ square-completion identities in \texttt{SymPy}, performs global vectorized $r_0 \ge 1$ minimax optimization across all 30 $(\rho, \varepsilon)$ grid points, and confirms $N = 20$ 2D zigzag tightness to machine precision ($\sim 10^{-15}$) on all 26 all-$N$-exact entries.
+\end{itemize}
+
+\begin{thebibliography}{4}
+\bibitem{RGP2026} T.~Rotaru, F.~Glineur, and P.~Patrinos, \emph{Tight convergence rates of gradient descent on smooth weakly convex functions}, \texttt{arXiv:2406.17506}, updated January 2026.
+\bibitem{THG2017} A.~B.~Taylor, J.~M.~Hendrickx, and F.~Glineur, \emph{Smooth strongly convex interpolation and exact worst-case performance of first-order methods}, Mathematical Programming, 161(1--2):307--345, 2017.
+\bibitem{VG2025} A.~Vernimmen and F.~Glineur, \emph{Worst-case analysis of relatively inexact gradient descent on smooth convex functions}, \texttt{arXiv:2506.17145}, September 2025.
+\bibitem{Zhao2026} Q.~Zhao, \emph{Exact convergence rates for inexact first-order methods on convex objectives}, \texttt{arXiv:\allowbreak 2610.00156}, September 2026.
+\end{thebibliography}
+
+\end{document}

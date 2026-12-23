@@ -81,9 +81,9 @@ For every $h \in (0, h_{\text{III}}(\varepsilon)]$, every $\varepsilon \in [0, 1
 
 ## 5. Practical AI Quantized Training Table (`h*`, `Delta*` 60-Digit Exact; `h_III` Rounded Down to 5 dp)
 
-Comparing the exact minimax-optimal learning rate $h^*(\varepsilon)$ against the classical descent-lemma bound $\Delta_{\text{textbook}}(\varepsilon) = \frac{1 - \varepsilon^2}{2}$ (which peaks at $h = 1$). Values of $h^*(\varepsilon)$ and $\Delta^*_{\text{opt}}$ are verified to 60 digits in `mpmath`; numerical $h_{\text{III}}(\varepsilon)$ bounds are rounded **down** to 5 decimal places so every printed value strictly satisfies $h \le h_{\text{III}}(\varepsilon)$ (Regime II).
+Comparing the exact minimax-optimal normalized learning rate $h^*(\varepsilon)$ (actual stepsize $\gamma^* = h^*(\varepsilon)/L$) against the classical descent-lemma bound $\Delta_{\text{textbook}}(\varepsilon) = \frac{1 - \varepsilon^2}{2}$ (which peaks at $h = 1$). Values of $h^*(\varepsilon)$ and $\Delta^*_{\text{opt}}$ are verified to 60 digits in `mpmath`; numerical $h_{\text{III}}(\varepsilon)$ bounds are rounded **down** to 5 decimal places so every printed value strictly satisfies $h \le h_{\text{III}}(\varepsilon)$ (Regime II).
 
-| Training / Compression Regime | Relative Error $\varepsilon$ | Optimal LR $h^*(\varepsilon)/L$ | Exact Descent $\Delta^*_{\text{opt}}$ | Textbook Bound $\frac{1-\varepsilon^2}{2}$ | Exact Speedup | Phase III $h_{\text{III}}(\varepsilon)$ (floored) | Ceiling $h_{\max}(\varepsilon)$ |
+| Training / Compression Regime | Relative Error $\varepsilon$ | Optimal $h^*(\varepsilon)$ | Exact Descent $\Delta^*_{\text{opt}}$ | Textbook Bound $\frac{1-\varepsilon^2}{2}$ | Exact Speedup | Phase III $h_{\text{III}}(\varepsilon)$ (floored) | Ceiling $h_{\max}(\varepsilon)$ |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **FP32** (Exact) | `0.000000` | `1.154701` | `0.769800` | `0.500000` | **1.5396×** | `1.73205` | `2.00000` |
 | **BF16** ($\approx 2^{-8}$) | `0.003906` | `1.153112` | `0.767670` | `0.499992` | **1.5354×** | `1.72568` | `1.99222` |

@@ -45,12 +45,12 @@ $$x_{k+1} = x_k - \frac{h}{L}\tilde{g}_k, \qquad \|\tilde{g}_k - \nabla f(x_k)\|
 
 ## 3. Three Global Optimality Phases & Complete 30-Point $(\rho, \varepsilon)$ Lookup Table
 
-As weak convexity $\rho$ decreases or quantization noise $\varepsilon$ changes, the minimax-optimal learning rate $h^*(\varepsilon, \rho) = \arg\max_h \min_{r_0 \ge 1, e_0, g_1} \Delta$ exhibits three cleanly separated cases:
-- **Phase A (Interior $r_0 = 1$ Saddle):** Smooth peak inside the unit-gradient boundary ($r_0 = 1$ optimal at and strictly above $h^*$). All-`$N$` zigzag exact (`m >= 2`).
-- **Phase B-collision ($r_0 = 1$ / $r_0 > 1$ Intersection):** Optimal $h^*$ sits at the exact collision between the $r_0 = 1$ zigzag branch and the $r_0 > 1$ branch (at $\rho = 0.10, \varepsilon = 0$ and $\rho = 0.00, \varepsilon = 0$, recovering $h^*(0,0)=3/2$, $\Delta^*=3/2$, **3.0000×** textbook). All-`$N$` zigzag exact (`m >= 2`).
-- **Phase B-interior (Strict $r_0 > 1$ Peak):** Optimal $h^*$ maximizes the $r_0 > 1$ branch strictly below the $r_0 = 1$ curve ($\Delta^*(r_0 > 1) < \Delta^*(r_0 = 1)$). Reported $\Delta^*$ gives a rigorous valid 1-step-derived all-`$N$` upper bound, **not** an all-`$N$`-tight zigzag witness.
+As weak convexity $\rho$ decreases or quantization noise $\varepsilon$ changes, the minimax-optimal normalized learning rate $h^*(\varepsilon, \rho) = \arg\max_h \min_{r_0 \ge 1, e_0, g_1} \Delta$ (actual stepsize $h^*/L$) exhibits three cleanly separated cases:
+- **Phase A (Interior $r_0 = 1$ Saddle):** Smooth peak inside the unit-gradient boundary ($r_0 = 1$ optimal at and strictly above $h^*$). All-$N$ zigzag exact ($m \ge 2$).
+- **Phase B-collision ($r_0 = 1$ / $r_0 > 1$ Intersection):** Optimal $h^*$ sits at the exact collision between the $r_0 = 1$ zigzag branch and the $r_0 > 1$ branch (at $\rho = 0.10, \varepsilon = 0$ and $\rho = 0.00, \varepsilon = 0$, recovering $h^*(0,0)=3/2$, $\Delta^*=3/2$, **3.0000×** textbook). All-$N$ zigzag exact ($m \ge 2$).
+- **Phase B-interior (Strict $r_0 > 1$ Peak):** Optimal $h^*$ maximizes the $r_0 > 1$ branch strictly below the $r_0 = 1$ curve ($\Delta^*(r_0 > 1) < \Delta^*(r_0 = 1)$). Reported $\Delta^*$ gives a rigorous valid 1-step-derived all-$N$ upper bound, **not** an all-$N$-tight zigzag witness.
 
-| $\rho/L$ | Regime | $\varepsilon$ | $h^*(\varepsilon,\rho)/L$ | $\Delta^*_{\text{opt}}$ | $\Delta_{r_0=1}$ | $r_0^*$ | Textbook | Speedup | Phase | Tightness |
+| $\rho/L$ | Regime | $\varepsilon$ | $h^*(\varepsilon,\rho)$ | $\Delta^*_{\text{opt}}$ | $\Delta_{r_0=1}$ | $r_0^*$ | Textbook | Speedup | Phase | Tightness |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---|---|
 | `1.00` | FP32 | `0.000000` | `1.154701` | `0.769800` | `0.769800` | `1.0000` | `0.500000` | **1.5396×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
 | `1.00` | BF16 | `0.003906` | `1.153112` | `0.767670` | `0.767670` | `1.0000` | `0.499992` | **1.5354×** | Phase A (interior $r_0=1$ saddle) | All-$N$ exact |
